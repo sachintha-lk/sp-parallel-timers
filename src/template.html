@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parallel Timers</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; overflow-x: hidden; }
+      body {
+        color: var(--text-color);
+        font-family: var(--font-primary-stack, system-ui, -apple-system, sans-serif);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .page {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: var(--s2, 14px);
+      }
+      .page-header {
+        display: flex;
+        align-items: center;
+        gap: var(--s, 8px);
+        margin-bottom: 12px;
+      }
+      .page-header h1 {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .stack { display: flex; flex-direction: column; gap: 10px; }
+      .stack > * { margin: 0; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .grow { flex: 1; min-width: 0; }
+
+      .card {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 12px;
+        background: var(--card-bg);
+        color: var(--text-color);
+        border: 1px solid var(--extra-border-color, var(--divider-color, rgba(128, 128, 128, 0.25)));
+        border-radius: var(--card-border-radius, 8px);
+      }
+
+      .icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        fill: currentColor;
+        display: block;
+      }
+
+      input[type='search'],
+      select {
+        width: 100%;
+        min-width: 0;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--input-border-color, var(--divider-color, rgba(128, 128, 128, 0.35)));
+        border-radius: var(--radius-xs, 6px);
+        background: var(--input-bg, var(--bg, transparent));
+        color: var(--text-color);
+        font: inherit;
+      }
+      input[type='search']:focus-visible,
+      select:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--c-primary);
+        outline-offset: 1px;
+      }
+      input[type='checkbox'] {
+        width: auto;
+        margin: 0;
+        accent-color: var(--c-primary);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-height: 32px;
+        padding: 0 10px;
+        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.3));
+        border-radius: var(--radius-xs, 6px);
+        background: var(--card-bg);
+        color: var(--text-color);
+        font: inherit;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+      }
+      button:hover:not(:disabled) {
+        background-image: linear-gradient(var(--state-hover, rgba(128, 128, 128, 0.1)), var(--state-hover, rgba(128, 128, 128, 0.1)));
+      }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      button.btn-primary {
+        background-color: var(--c-primary);
+        border-color: transparent;
+        color: var(--c-contrast, #fff);
+      }
+      button.btn-primary:hover:not(:disabled) { filter: none; }
+      button.btn-outline {
+        background: transparent;
+        border-color: var(--button-primary-label, var(--c-primary));
+        color: var(--button-primary-label, var(--c-primary));
+      }
+      button.btn-text {
+        background: transparent;
+        border-color: transparent;
+        padding: 0 8px;
+      }
+      button.btn-icon {
+        width: 32px;
+        min-width: 32px;
+        min-height: 32px;
+        padding: 0;
+        border-color: transparent;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--text-color-muted);
+      }
+      button.btn-icon:hover:not(:disabled) { color: var(--text-color); }
+      button.btn-danger { color: var(--button-warn-label, var(--color-danger, #e5534b)); }
+      button.btn-primary.btn-danger {
+        background-color: var(--c-warn, var(--color-danger, #e5534b));
+        color: var(--c-warn-contrast, #fff);
+      }
+
+      .picker-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+      .picker-row select { flex: 1; min-width: 0; }
+      .picker-row button { flex-shrink: 0; height: 34px; padding: 0 12px; }
+
+      .scope-row,
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 8px;
+        flex-wrap: wrap;
+      }
+      .scope-row label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        cursor: pointer;
+      }
+      .toolbar { padding: 2px 0; }
+      .toolbar button { min-height: 28px; padding: 0 9px; font-size: 12px; }
+
+      .text-sm { font-size: 12px; }
+      .text-muted { color: var(--text-color-muted); }
+
+      .callout {
+        padding: 10px 12px;
+        border: 1px solid var(--color-danger, #e5534b);
+        border-radius: var(--card-border-radius, 8px);
+        background: color-mix(in srgb, var(--color-danger, #e5534b) 12%, transparent);
+      }
+      .callout p { margin: 0; }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 20px;
+        padding: 0 7px;
+        border: 1px solid var(--chip-outline-color, var(--divider-color, rgba(128, 128, 128, 0.35)));
+        border-radius: 999px;
+        color: var(--text-color-muted);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .timer-card.is-running {
+        border-color: var(--c-primary);
+        background-color: var(--card-bg);
+        background-image: linear-gradient(
+          var(--state-selected, color-mix(in srgb, var(--c-primary) 10%, transparent)),
+          var(--state-selected, color-mix(in srgb, var(--c-primary) 10%, transparent))
+        );
+      }
+      .timer-head { align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .timer-title {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        background-image: none;
+        text-align: left;
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: normal;
+        word-break: break-word;
+      }
+      .timer-title:hover:not(:disabled) { background-image: none; color: var(--c-primary); text-decoration: underline; }
+      .timer-status-running {
+        color: var(--color-success, #3fb950);
+        border-color: color-mix(in srgb, var(--color-success, #3fb950) 55%, transparent);
+      }
+      .timer-clock {
+        font-family: var(--font-mono-stack, ui-monospace, SFMono-Regular, Menlo, monospace);
+        font-size: 22px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        margin-top: 6px;
+        line-height: 1.15;
+      }
+      .timer-meta { margin: 3px 0 10px; }
+      .timer-actions { gap: 6px; }
+      .timer-actions button { min-height: 30px; font-size: 12px; }
+
+      .empty-state {
+        padding: 24px 12px;
+        border: 1px dashed var(--divider-color, rgba(128, 128, 128, 0.28));
+        border-radius: var(--card-border-radius, 8px);
+        color: var(--text-color-muted);
+        text-align: center;
+        font-size: 12.5px;
+      }
+      .page-fade { animation: fadeIn 180ms ease; }
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .page-fade { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main class="page stack page-fade">
+      <header class="page-header">
+        <h1>Parallel Timers</h1>
+        <button id="refreshBtn" type="button" class="btn-icon" aria-label="Refresh task list" title="Refresh task list">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z" />
+          </svg>
+        </button>
+      </header>
+
+      <div id="errorBox" class="callout callout--danger" role="alert" hidden>
+        <p id="errorText"></p>
+      </div>
+
+      <section class="card stack" aria-label="Start a task timer">
+        <input id="searchInput" type="search" aria-label="Filter tasks" placeholder="Filter tasks..." autocomplete="off" />
+        <div class="picker-row">
+          <select id="taskSelect" aria-label="Select task">
+            <option value="">Loading tasks...</option>
+          </select>
+          <button id="startBtn" class="btn-primary" type="button" disabled>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5v14l11-7Z" />
+            </svg>
+            Start
+          </button>
+        </div>
+        <div class="scope-row text-sm text-muted">
+          <label><input id="allTasksToggle" type="checkbox" /> Show all trackable tasks</label>
+          <span id="taskCount">0 tasks</span>
+        </div>
+      </section>
+
+      <div class="toolbar">
+        <span id="activeSummary" class="text-sm text-muted">0 running · 0 tracked</span>
+        <div class="row">
+          <button id="pauseResumeAllBtn" type="button" disabled>Pause all</button>
+          <button id="stopAllBtn" type="button" class="btn-outline" disabled>Stop all</button>
+        </div>
+      </div>
+
+      <section id="timersList" class="stack" aria-label="Active timers"></section>
+    </main>
+
+    <script>/* __INLINE_SCRIPT__ */</script>
+  </body>
+</html>

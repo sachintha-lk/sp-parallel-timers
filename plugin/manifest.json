@@ -1,0 +1,36 @@
+{
+  "id": "parallel-timers",
+  "name": "Parallel Timers",
+  "version": "0.0.1",
+  "manifestVersion": 1,
+  "minSupVersion": "18.0.0",
+  "description": "Run multiple simultaneous task timers in parallel from the side panel, task context menu, and keyboard shortcuts.",
+  "author": "sachintha-lk",
+  "homepage": "https://github.com/sachintha-lk/sp-parallel-timers",
+  "hooks": [
+    "finishDay",
+    "taskComplete",
+    "workContextChange",
+    "dataChanged"
+  ],
+  "permissions": [
+    "getTasks",
+    "getCurrentContextTasks",
+    "getAllProjects",
+    "getActiveWorkContext",
+    "getSelectedTask",
+    "getFocusedTask",
+    "selectTask",
+    "getDayContext",
+    "updateTask",
+    "showSnack",
+    "registerShortcut",
+    "dispatchAction"
+  ],
+  "dataSharing": [],
+  "iFrame": true,
+  "sidePanel": true,
+  "type": "standard",
+  "assets": [],
+  "icon": "icon.svg"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "sp-parallel-timers",
+  "version": "0.0.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "author": "sachintha-lk (https://github.com/sachintha-lk)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sachintha-lk/sp-parallel-timers.git"
+  },
+  "description": "Run multiple simultaneous task timers in parallel inside Super Productivity.",
+  "keywords": [
+    "super-productivity",
+    "plugin",
+    "time-tracking",
+    "parallel-timers",
+    "multi-timer"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts",
+    "dup": "jscpd --silent --threshold 0 src",
+    "test": "node scripts/test.mjs",
+    "knip": "knip",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "check": "npm run typecheck && npm run lint && npm run dup && npm run knip && npm run test && npm run pack"
+  },
+  "engines": {
+    "node": ">=20.15.0"
+  },
+  "knip": {
+    "entry": [
+      "src/ui.ts",
+      "src/plugin.ts",
+      "scripts/*.mjs",
+      "tests/*.test.ts"
+    ],
+    "project": [
+      "src/**/*.ts",
+      "scripts/**/*.mjs",
+      "tests/**/*.ts"
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@super-productivity/plugin-api": "^20.4.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-sonarjs": "^4.0.2",
+    "jscpd": "^4.2.4",
+    "knip": "^6.2.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}
