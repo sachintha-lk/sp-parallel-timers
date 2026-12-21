@@ -1,7 +1,7 @@
 {
   "id": "parallel-timers",
   "name": "Parallel Timers",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "manifestVersion": 1,
   "minSupVersion": "18.0.0",
   "description": "Run multiple simultaneous task timers in parallel from the side panel, task context menu, and keyboard shortcuts.",
