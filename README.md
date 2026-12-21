@@ -2,7 +2,7 @@
 
 <img src="./plugin/icon.svg" alt="Parallel Timers" width="64" height="64" />
 
-# Parallel Timers
+# Parallel Timers for Super Productivity
 
 **Run multiple simultaneous task timers inside [Super Productivity](https://super-productivity.com).**
 
@@ -16,7 +16,7 @@
 
 ## Overview
 
-Super Productivity tracks one active task at a time. **Parallel Timers** lets you track multiple tasks in parallel whenever your work overlaps—for example, working on a feature and a bugfix at the same time, or waiting on a build while debugging another task.
+Super Productivity tracks one active task at a time. **Parallel Timers** plugin lets you track multiple tasks in parallel whenever your work overlaps—for example, working on a feature and a bugfix at the same time, or waiting on a build while debugging another task.
 
 <p align="center">
   <img src="./docs/screenshot-dark.png" alt="Parallel Timers running inside Super Productivity" width="100%" />

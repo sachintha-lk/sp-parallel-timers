@@ -125,7 +125,7 @@ export class HostController {
   }
 
   backgroundFlush(minElapsedMs: number, now?: number): Promise<void> {
-    if (this.isFlushing || this.disposed) return Promise.resolve();
+    if ((this.isFlushing && minElapsedMs > 0) || this.disposed) return Promise.resolve();
     this.isFlushing = true;
     return this.runExclusive(async () => {
       try {
@@ -279,14 +279,14 @@ export class HostController {
   private async pauseTimers(targets: readonly TimerEntry[], now: number): Promise<string[]> {
     if (targets.length === 0) return [];
     const errors: string[] = [];
-    const frozenList = targets.map((timer) => freeze(timer, now));
-    const byId = await this.flushBatch(frozenList, now, errors);
+    const byId = await this.flushBatch(targets, now, errors);
 
     this.timers = this.timers.flatMap((t) => {
       const res = byId.get(t.taskId);
       if (!res) return [t];
       if (res.out.kind === 'missing') return [];
-      return [res.out.kind === 'error' ? res.entry : res.out.timer];
+      const next = res.out.kind === 'error' ? res.entry : res.out.timer;
+      return [freeze(next, now)];
     });
     return errors;
   }
@@ -304,16 +304,14 @@ export class HostController {
   ) {
     if (targets.length === 0) return { loggedCount: 0, errors: [] as string[] };
     const errors: string[] = [];
-    const frozenList = targets.map((timer) => freeze(timer, now));
-    const byId = await this.flushBatch(frozenList, now, errors);
+    const byId = await this.flushBatch(targets, now, errors);
 
     let loggedCount = 0;
     this.timers = this.timers.flatMap((t) => {
       const res = byId.get(t.taskId);
       if (!res) return [t];
-      if (res.out.kind === 'parent' || res.out.kind === 'error') {
-        return [res.out.kind === 'parent' ? res.out.timer : res.entry];
-      }
+      if (res.out.kind === 'error') return [freeze(res.entry, now)];
+      if (res.out.kind === 'parent') return [];
       if (res.out.kind === 'logged' || res.out.timer.sessionFlushedMs > 0) loggedCount += 1;
       if (!opts.bulk) {
         const notice = formatStopNotice(t.title, res.out.kind, res.out.timer.sessionFlushedMs);

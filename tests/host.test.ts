@@ -167,3 +167,40 @@ test('context menu, shortcuts, taskComplete, message bridge, and dispose behave 
   assert.equal([...h.intervals.values()][0].ms, BACKGROUND_FLUSH_INTERVAL_MS);
   assert.equal([...h.intervals.values()][0].cleared, true);
 });
+
+test('stop removes a timer whose task gained subtasks even with unflushed time', async () => {
+  const h = createHarness({ tasks: [{ id: 'p1', title: 'Became parent', subTaskIds: [] }] });
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    await h.controller.handleCommand({ type: 'start', task: { id: 'p1', title: 'Became parent' } });
+    h.tasks.set('p1', { id: 'p1', title: 'Became parent', subTaskIds: ['sub1'] });
+    now += 5_000;
+
+    const stopped = await h.controller.handleCommand({ type: 'stop', taskId: 'p1' });
+    assert.equal(stopped.timers.length, 0);
+    assert.match(stopped.error, /gained subtasks/);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('pause across logical midnight splits elapsed time across both days', async () => {
+  const h = createHarness({ tasks: [{ id: 't1', title: 'Overnight', timeSpentOnDay: {} }] });
+  const realNow = Date.now;
+  let now = new Date(2026, 11, 20, 23, 59, 40).getTime();
+  Date.now = () => now;
+  try {
+    await h.controller.handleCommand({ type: 'start', task: { id: 't1', title: 'Overnight' } });
+    now = new Date(2026, 11, 21, 0, 0, 20).getTime();
+    await h.controller.handleCommand({ type: 'pause', taskId: 't1' });
+
+    assert.deepEqual(h.tasks.get('t1')?.timeSpentOnDay, {
+      '2026-12-20': 20_000,
+      '2026-12-21': 20_000,
+    });
+  } finally {
+    Date.now = realNow;
+  }
+});

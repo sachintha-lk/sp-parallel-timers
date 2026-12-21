@@ -514,6 +514,8 @@ const syncThemeFallback = (): void => {
   const iconLum = resolveColorLuminance('var(--accent)');
   if (bgLum !== null && iconLum !== null && contrastRatio(bgLum, iconLum) < 3) {
     root.style.setProperty('--resume-color', 'color-mix(in srgb, var(--accent) 40%, var(--text-color))');
+  } else {
+    root.style.removeProperty('--resume-color');
   }
 };
 
@@ -1001,6 +1003,7 @@ const bootstrapPanel = async (): Promise<void> => {
     registerHookIfSupported(hooks.PROJECT_LIST_UPDATE, () => void refreshTasks());
   }
   const syncPanel = (): void => {
+    syncThemeFallback();
     void syncHostSilently();
     void checkContext();
   };
