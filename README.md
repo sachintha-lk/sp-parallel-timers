@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="./plugin/icon.svg" alt="Parallel Timers" width="64" height="64" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/icon-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./plugin/icon.svg" />
+  <img src="./plugin/icon.svg" alt="Parallel Timers" width="64" height="64" />
+</picture>
 
 # Parallel Timers for Super Productivity
 
