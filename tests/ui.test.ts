@@ -7,6 +7,7 @@ import {
   formatTimerSummary,
   matchTasks,
   orderTimers,
+  pickerViewLabel,
   resolvePickerOptions,
   type PanelGateway,
 } from '../src/ui';
@@ -20,6 +21,25 @@ const stubGateway = (overrides: Partial<PanelGateway> = {}): PanelGateway => ({
   getSelectedTask: () => Promise.resolve(null),
   selectTask: () => Promise.resolve(),
   ...overrides,
+});
+
+test('suggestion heading names the view and keeps Today separate from project names', () => {
+  const tasks = [{ id: 'a', title: 'Review code', projectId: 'side' }];
+  const projects = [{ id: 'side', title: 'Side Project' }];
+  assert.equal(pickerViewLabel({ type: 'PROJECT', id: 'side' }, tasks, projects), 'In this view · Side Project');
+  assert.equal(pickerViewLabel({ type: 'TAG', id: 't', title: 'Focus' }, tasks, projects), 'In this view · Focus');
+  assert.equal(pickerViewLabel({ type: 'TODAY', id: 'TODAY' }, tasks, projects), 'Today and overdue');
+  assert.equal(pickerViewLabel({ type: 'TAG', id: 't' }, tasks, projects), 'In this view');
+});
+
+test('older panels show a shared project name only when all context tasks belong to it', () => {
+  const tasks = [{ id: 'a', title: 'Review code', projectId: 'side' }];
+  const projects = [{ id: 'side', title: 'Side Project' }];
+  assert.equal(pickerViewLabel(null, tasks, projects), 'In this view · Side Project');
+  assert.equal(pickerViewLabel(null, tasks, null), 'In this view');
+  assert.equal(pickerViewLabel(null, [], projects), 'In this view');
+  const other = { id: 'b', title: 'Test webhook', projectId: 'billing' };
+  assert.equal(pickerViewLabel(null, [...tasks, other], projects), 'In this view');
 });
 
 test('createTaskCatalog loads all tasks, context tasks, projects, and activeProjectId', async () => {
@@ -232,11 +252,14 @@ test('task progress includes pending time and distinguishes missing and exceeded
   };
   const task = { id: 't1', title: 'Build feature', timeSpent: 600_000 };
   assert.deepEqual(formatCardMeta(timer, 25_000, { ...task, timeEstimate: 1_800_000 }), {
-    text: '10m 15s of 30m estimated', over: null, progress: 615 / 1800,
+    text: '10m / 30m estimated', balance: '19m left', progress: 615 / 1800,
   });
-  assert.deepEqual(formatCardMeta(timer, 25_000, task), { text: '10m 15s tracked', over: null, progress: null });
+  assert.deepEqual(formatCardMeta(timer, 25_000, task), { text: '10m tracked', balance: '', progress: null });
+  assert.deepEqual(formatCardMeta(timer, 10_000, { ...task, timeEstimate: 600_000 }), {
+    text: '10m / 10m estimated', balance: 'On estimate', progress: 1,
+  });
   assert.deepEqual(formatCardMeta(timer, 25_000, { ...task, timeEstimate: 600_000 }), {
-    text: '10m 15s of 10m estimated', over: '15s over', progress: 615 / 600,
+    text: '10m / 10m estimated', balance: '15s over', progress: 615 / 600,
   });
 });
 

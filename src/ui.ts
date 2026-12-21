@@ -84,6 +84,7 @@ const ICON_PATHS: Record<string, string> = {
   play: 'M8 5v14l11-7Z',
   pause: 'M6 5h4v14H6Zm8 0h4v14h-4Z',
   stop: 'M6 6h12v12H6Z',
+  chevron: 'M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6Z',
 };
 
 const svgIcon = (name: string): SVGSVGElement => {
@@ -254,45 +255,39 @@ const formatSpent = (ms: number): string => {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
-  return [hours && `${hours}h`, minutes % 60 && `${minutes % 60}m`, seconds % 60 && `${seconds % 60}s`]
-    .filter(Boolean).join(' ') || '0s';
+  if (!minutes) return `${seconds}s`;
+  return [hours && `${hours}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(' ');
 };
 
 export const formatCardMeta = (timer: TimerEntry, now: number, task?: TaskSummary) => {
   const total = Math.max(task?.timeSpent ?? 0, timer.sessionFlushedMs) + getPendingMs(timer, now);
   const estimate = task?.timeEstimate ?? 0;
   const spent = formatSpent(total);
-  if (estimate <= 0) return { text: `${spent} tracked`, over: null, progress: null };
-  const over = total >= estimate + 1000 ? `${formatSpent(total - estimate)} over` : null;
-  return { text: `${spent} of ${formatSpent(estimate)} estimated`, over, progress: total / estimate };
+  if (estimate <= 0) return { text: `${spent} tracked`, balance: '', progress: null };
+  const difference = total - estimate;
+  const direction = difference > 0 ? 'over' : 'left';
+  const balance = Math.abs(difference) < 1000
+    ? 'On estimate'
+    : `${formatSpent(Math.abs(difference))} ${direction}`;
+  return { text: `${spent} / ${formatSpent(estimate)} estimated`, balance, progress: total / estimate };
 };
 
 const updateCard = (card: HTMLElement, timer: TimerEntry, now: number, task?: TaskSummary): void => {
   const clock = card.querySelector('.timer-clock');
-  const meta = card.querySelector('.timer-meta');
-  const track = card.querySelector<HTMLElement>('.track');
+  if (clock) clock.textContent = formatSession(getTotalSessionMs(timer, now));
+  const details = card.querySelector<HTMLElement>('.timer-details');
+  if (!details || details.hidden) return;
+  const { text, balance, progress } = formatCardMeta(timer, now, task);
+  const track = details.querySelector<HTMLElement>('.track');
   const fill = track?.querySelector('span');
-  if (!clock || !meta || !track || !fill) return;
-  clock.textContent = formatSession(getTotalSessionMs(timer, now));
-  const { text, over, progress } = formatCardMeta(timer, now, task);
-  if (over) {
-    let overEl = meta.querySelector('.over-meta');
-    if (!overEl) {
-      meta.textContent = text;
-      overEl = h('span', { className: 'over-meta' });
-      meta.append(overEl);
-    } else if (meta.firstChild?.nodeType === Node.TEXT_NODE) {
-      meta.firstChild.textContent = text;
-    }
-    overEl.textContent = over;
-  } else {
-    meta.textContent = text;
-  }
+  const total = details.querySelector('.task-total');
+  const remaining = details.querySelector('.balance');
+  if (!track || !fill || !total || !remaining) return;
+  total.textContent = text;
+  remaining.textContent = balance;
   track.hidden = progress === null;
-  if (progress !== null) {
-    track.classList.toggle('over', progress > 1);
-    fill.style.width = `${Math.min(progress, 1) * 100}%`;
-  }
+  details.classList.toggle('over', balance.endsWith('over'));
+  if (progress !== null) fill.style.width = `${Math.min(progress, 1) * 100}%`;
 };
 
 const buildCard = (timer: TimerEntry, title: string): HTMLElement => {
@@ -306,21 +301,27 @@ const buildCard = (timer: TimerEntry, title: string): HTMLElement => {
       draggable: 'true',
       'aria-label': `${timer.isRunning ? 'Running' : 'Paused'} timer for ${title}`,
     },
-    h(
-      'button',
-      { type: 'button', className: 'timer-title', title: 'Open task details', 'aria-label': `Open task: ${title}`, 'data-action': 'select', 'data-id': id },
-      title,
+    h('button', {
+      type: 'button', className: 'toggle-details', title: 'Toggle time details',
+      'aria-label': `Time details for ${title}`,
+      'aria-controls': `details-${id}`, 'data-action': 'details', 'data-id': id,
+    }, svgIcon('chevron')),
+    h('div', { className: 'task-info' },
+      h('button', {
+        type: 'button', className: 'timer-title', title: 'Open task details',
+        'aria-label': `Open task: ${title}`, 'data-action': 'select', 'data-id': id,
+      }, title),
+      h('p', { className: 'project' }),
     ),
-    h('p', { className: 'project' }),
-    h('div', { className: 'row session' },
-      h('span', { className: 'timer-clock', role: 'timer', 'aria-label': 'Session duration', title: 'Session duration' }),
-      h('div', { className: 'row timer-actions' },
-        timerButton(timer.isRunning ? 'pause' : 'resume', id, title),
-        timerButton('stop', id, title),
-      ),
+    h('span', { className: 'timer-clock', role: 'timer', 'aria-label': 'Session duration', title: 'Session duration' }),
+    h('div', { className: 'row timer-actions' },
+      timerButton(timer.isRunning ? 'pause' : 'resume', id, title),
+      timerButton('stop', id, title),
     ),
-    h('div', { className: 'track', 'aria-hidden': 'true' }, h('span')),
-    h('p', { className: 'timer-meta' }),
+    h('div', { className: 'timer-details', id: `details-${id}` },
+      h('div', { className: 'track', 'aria-hidden': 'true' }, h('span')),
+      h('p', { className: 'timer-meta' }, h('span', { className: 'task-total' }), h('span', { className: 'balance' })),
+    ),
   );
 };
 
@@ -366,6 +367,25 @@ export const matchTasks = (tasks: readonly TaskSummary[], timerIds: readonly str
   const matches = available.filter((task) => normalizeTitle(task.title).toLowerCase().includes(query));
   if (available.length) return { matches, hint: matches.length ? '' : 'No matches. Try another title.' };
   return { matches, hint: tasks.length ? 'All available tasks have timers.' : 'No open tasks without subtasks.' };
+};
+
+export const pickerViewLabel = (
+  context: ActiveWorkContextSummary | null,
+  tasks: readonly TaskSummary[],
+  projects: readonly ProjectSummary[] | null,
+): string => {
+  if (context?.type === 'TODAY') return 'Today and overdue';
+  let name = context?.title?.trim();
+  if (!name) {
+    // Older panels expose only the current tasks. Use their shared project
+    // before filtering out active timers so starting one cannot change the label.
+    let projectId = context?.type === 'PROJECT' ? context.id : undefined;
+    if (!context && tasks.every((task) => task.projectId === tasks[0].projectId)) {
+      projectId = tasks[0]?.projectId ?? undefined;
+    }
+    if (projectId) name = projects?.find((project) => project.id === projectId)?.title?.trim();
+  }
+  return name ? `In this view · ${name}` : 'In this view';
 };
 
 export interface PickerOption {
@@ -486,43 +506,36 @@ const resolveColorLuminance = (cssValue: string): number | null => {
   return a === 0 ? null : srgbLuminance(r, g, b);
 };
 
-const contrastCache = new Map<string, string | null>();
-const contrastFor = (cssColor: string): string | null => {
-  if (contrastCache.has(cssColor)) return contrastCache.get(cssColor) ?? null;
-  const lum = resolveColorLuminance(cssColor);
-  let res: string | null = null;
-  if (lum !== null) res = lum > 0.179 ? '#000' : '#fff';
-  contrastCache.set(cssColor, res);
-  return res;
-};
-
 const syncThemeFallback = (): void => {
   const root = document.documentElement;
   const style = getComputedStyle(root);
   root.style.colorScheme = style.getPropertyValue('--is-dark-theme').trim() === '1' ? 'dark' : 'light';
-  const bgLum = resolveColorLuminance('var(--c-primary)');
-  if (bgLum === null) return;
-  const fgLum = style.getPropertyValue('--c-contrast').trim() ? resolveColorLuminance('var(--c-contrast)') : null;
-  if (fgLum !== null && contrastRatio(bgLum, fgLum) >= 4.5) return;
-  root.style.setProperty('--c-contrast', bgLum > 0.179 ? '#000' : '#fff');
+  const bgLum = resolveColorLuminance('var(--bg, Canvas)');
+  const iconLum = resolveColorLuminance('var(--accent)');
+  if (bgLum !== null && iconLum !== null && contrastRatio(bgLum, iconLum) < 3) {
+    root.style.setProperty('--resume-color', 'color-mix(in srgb, var(--accent) 40%, var(--text-color))');
+  }
 };
 
 const bootstrapPanel = async (): Promise<void> => {
   syncThemeFallback();
   const searchInput = $<HTMLInputElement>('searchInput');
   const results = $('results');
-  let expanded = true;
+  const picker = $('picker');
+  let searchOpen = false;
   let loading = true;
   let loadFailed = false;
   let selectedId: string | null = null;
   let projectsLoading = false;
   const timersList = $<HTMLElement>('timersList');
+  const toggleAll = $<HTMLButtonElement>('toggleAllDetails');
 
   const gateway = createPanelGateway();
   const catalog = createTaskCatalog(gateway);
 
   let timers: TimerEntry[] = [];
   let cardOrder: string[] = [];
+  let expandedTimerIds = new Set<string>();
   let draggedId: string | null = null;
   let dragBlocked = false;
   let errorMsg = '';
@@ -541,6 +554,13 @@ const bootstrapPanel = async (): Promise<void> => {
     return { task, projectName: project?.title, projectColor: project?.theme?.primary?.trim() };
   };
 
+  const moreActions = $<HTMLButtonElement>('moreActions');
+  const stopAll = $<HTMLButtonElement>('stopAllBtn');
+  const showMoreActions = (open: boolean): void => {
+    moreActions.setAttribute('aria-expanded', String(open));
+    stopAll.hidden = !open;
+  };
+
   const updateToolbar = (now: number): void => {
     const running = timers.filter((t) => t.isRunning).length;
     const totalMs = timers.reduce((s, t) => s + getTotalSessionMs(t, now), 0);
@@ -553,7 +573,8 @@ const bootstrapPanel = async (): Promise<void> => {
     const pauseResumeBtn = $<HTMLButtonElement>('pauseResumeAllBtn');
     pauseResumeBtn.disabled = disabled;
     pauseResumeBtn.textContent = timers.length === 0 || running > 0 ? 'Pause all' : 'Resume all';
-    $<HTMLButtonElement>('stopAllBtn').disabled = disabled;
+    moreActions.disabled = disabled;
+    if (timers.length < 2 || disabled) showMoreActions(false);
   };
 
   const highlight = (option?: Element | null): void => {
@@ -591,14 +612,18 @@ const bootstrapPanel = async (): Promise<void> => {
     highlight(rows.find((row) => row.getAttribute('data-id') === preferred) ?? rows[0]);
   };
 
+  const showSuggestions = (): boolean => searchOpen || loadFailed || timers.length === 0;
+
   const renderPicker = (): void => {
-    document.querySelector('.picker')?.classList.toggle('is-collapsed', !expanded);
-    $('closePicker').hidden = !expanded;
-    searchInput.placeholder = expanded ? 'Search all tasks...' : 'Start a timer...';
+    const expanded = showSuggestions();
+    const suggestions = $('suggestions');
+    suggestions.classList.toggle('dropdown', timers.length > 0);
+    suggestions.hidden = !expanded;
+    $('closePicker').hidden = !expanded || (!timers.length && !searchInput.value);
     const hintBox = $('pickerHint');
     const pickerHeader = $('pickerHeader');
     if (loading || loadFailed || !expanded) {
-      hintBox.hidden = !expanded && !loading && !loadFailed;
+      hintBox.hidden = !expanded;
       pickerHeader.hidden = true;
       results.replaceChildren();
       results.hidden = true;
@@ -618,15 +643,10 @@ const bootstrapPanel = async (): Promise<void> => {
       timerIds: timerIds(),
       search: searchInput.value,
     });
-    const projectTitle = snap.loadedContext?.type === 'PROJECT'
-      ? snap.projects?.find((p) => p.id === snap.loadedContext?.id)?.title
-      : undefined;
-    const ctxTitle = snap.loadedContext?.title?.trim();
-    let label = normalizeTitle(ctxTitle && ctxTitle.length > 0 ? ctxTitle : projectTitle, 'In this view');
-    if (isSearching) label = 'Search results';
-    else if (snap.loadedContext?.type === 'TODAY') label = 'Today and overdue';
     pickerHeader.hidden = !options.length;
-    $('pickerLabel').textContent = label;
+    $('pickerLabel').textContent = isSearching
+      ? 'Search results'
+      : pickerViewLabel(snap.loadedContext, snap.contextTasks, snap.projects);
     $('pickerCount').textContent = String(totalMatches);
     const text = totalMatches > MAX_PICKER_RESULTS
       ? `Showing first ${MAX_PICKER_RESULTS} of ${totalMatches}. Type to narrow.`
@@ -652,22 +672,47 @@ const bootstrapPanel = async (): Promise<void> => {
     const card = existing?.classList.contains('is-running') === timer.isRunning
       && existing.querySelector('.timer-title')?.textContent === title
       ? existing : buildCard(timer, title);
-    if (projectColor) {
-      card.style.setProperty('--card-accent', projectColor);
-      const contrast = contrastFor(projectColor);
-      if (contrast) card.style.setProperty('--card-contrast', contrast);
-      else card.style.removeProperty('--card-contrast');
-    } else {
-      card.style.removeProperty('--card-accent');
-      card.style.removeProperty('--card-contrast');
-    }
+    if (projectColor) card.style.setProperty('--card-accent', projectColor);
+    else card.style.removeProperty('--card-accent');
     const project = card.querySelector('.project');
     if (project) project.textContent = formatContext(task, projectName);
     for (const button of card.querySelectorAll<HTMLButtonElement>('.timer-actions button')) {
       button.disabled = activeOps > 0;
     }
+    const showDetails = expandedTimerIds.has(timer.taskId);
+    const toggle = card.querySelector('.toggle-details');
+    const details = card.querySelector<HTMLElement>('.timer-details');
+    if (toggle) toggle.setAttribute('aria-expanded', String(showDetails));
+    if (details) details.hidden = !showDetails;
     updateCard(card, timer, now, task);
     return card;
+  };
+
+  const updateToggleAll = (): void => {
+    toggleAll.hidden = !timers.length;
+    const allOpen = timers.length > 0 && expandedTimerIds.size === timers.length;
+    toggleAll.setAttribute('aria-expanded', String(allOpen));
+    toggleAll.title = allOpen ? 'Collapse all time details' : 'Expand all time details';
+    toggleAll.setAttribute('aria-label', toggleAll.title);
+  };
+
+  const renderTimers = (now: number): void => {
+    const focused = document.activeElement;
+    const ordered = orderTimers(timers, cardOrder);
+    cardOrder = ordered.map((t) => t.taskId);
+    // An old session's expanded state must not carry over when the task restarts.
+    expandedTimerIds = new Set(cardOrder.filter((id) => expandedTimerIds.has(id)));
+    const existingById = new Map<string, HTMLElement>();
+    for (const child of timersList.children) {
+      if (child instanceof HTMLElement && child.dataset.taskId) {
+        existingById.set(child.dataset.taskId, child);
+      }
+    }
+    syncRows(timersList, ordered.map((timer) => renderCard(timer, existingById, now)));
+    updateToggleAll();
+    if (focused instanceof HTMLButtonElement && !focused.isConnected && focused.dataset.id && focused.dataset.action && !activeOps) {
+      focusAction(focused.dataset.id, focused.dataset.action);
+    }
   };
 
   const renderAll = (): void => {
@@ -676,19 +721,7 @@ const bootstrapPanel = async (): Promise<void> => {
     $('errorText').textContent = errorMsg;
     $('errorBox').hidden = errorMsg.length === 0;
     updateToolbar(now);
-    const focused = document.activeElement;
-    const ordered = orderTimers(timers, cardOrder);
-    cardOrder = ordered.map((t) => t.taskId);
-    const existingById = new Map<string, HTMLElement>();
-    for (const child of timersList.children) {
-      if (child instanceof HTMLElement && child.dataset.taskId) {
-        existingById.set(child.dataset.taskId, child);
-      }
-    }
-    syncRows(timersList, ordered.map((timer) => renderCard(timer, existingById, now)));
-    if (focused instanceof HTMLButtonElement && !focused.isConnected && focused.dataset.id && focused.dataset.action && !activeOps) {
-      focusAction(focused.dataset.id, focused.dataset.action);
-    }
+    renderTimers(now);
     renderPicker();
   };
 
@@ -708,7 +741,6 @@ const bootstrapPanel = async (): Promise<void> => {
       if (contextChanged) {
         searchInput.value = '';
         selectedId = null;
-        expanded = true;
         results.scrollTop = 0;
       }
       loading = false;
@@ -742,11 +774,11 @@ const bootstrapPanel = async (): Promise<void> => {
     try {
       const snap = await sendToHost(command);
       if (disposed) return;
-      if (timers.length && !snap.timers.length) expanded = true;
       timers = [...snap.timers];
       errorMsg = snap.error;
       if (command.type === 'start' && timers.some((t) => t.taskId === command.task.id)) {
         searchInput.value = '';
+        searchOpen = false;
       }
       const needsRefresh =
         TIME_WRITING_COMMANDS.has(command.type) ||
@@ -781,10 +813,16 @@ const bootstrapPanel = async (): Promise<void> => {
   };
 
   timersList.addEventListener('click', (event) => {
-    const btn = (event.target as Element | null)?.closest<HTMLButtonElement>('button[data-action]');
-    const action = btn?.dataset.action;
-    const taskId = btn?.dataset.id;
-    if (!action || !taskId) return;
+    if (!(event.target instanceof Element)) return;
+    const taskId = event.target.closest<HTMLElement>('.timer-card')?.dataset.taskId;
+    if (!taskId) return;
+    const action = event.target.closest<HTMLButtonElement>('button')?.dataset.action;
+    if (action === 'details' || !action) {
+      if (expandedTimerIds.has(taskId)) expandedTimerIds.delete(taskId);
+      else expandedTimerIds.add(taskId);
+      renderTimers(Date.now());
+      return;
+    }
 
     if (action === 'select') {
       void gateway.selectTask(taskId).catch((err: unknown) => console.error('ParallelTimers:', err));
@@ -837,10 +875,9 @@ const bootstrapPanel = async (): Promise<void> => {
     timersList.querySelector('.is-dragging')?.classList.remove('is-dragging');
   });
 
-  const compactBtn = $('compactBtn');
-  compactBtn.addEventListener('click', () => {
-    const compact = timersList.classList.toggle('compact');
-    compactBtn.setAttribute('aria-pressed', String(compact));
+  toggleAll.addEventListener('click', () => {
+    expandedTimerIds = expandedTimerIds.size === timers.length ? new Set() : new Set(timerIds());
+    renderTimers(Date.now());
   });
 
   // A view switch can be missed by the iframe even when the timers stay unchanged.
@@ -861,8 +898,8 @@ const bootstrapPanel = async (): Promise<void> => {
 
   $('refreshBtn').addEventListener('click', () => void refreshTasks());
   const openPicker = (): void => {
-    const opening = !expanded;
-    expanded = true;
+    const opening = !searchOpen;
+    searchOpen = true;
     if (opening) void checkContext();
     renderPicker();
   };
@@ -876,13 +913,13 @@ const bootstrapPanel = async (): Promise<void> => {
   };
   searchInput.addEventListener('focus', openPicker);
   searchInput.addEventListener('click', () => {
-    if (!expanded) openPicker();
+    if (!searchOpen) openPicker();
   });
   searchInput.addEventListener('input', () => {
     selectedId = null;
     openPicker();
   });
-  results.addEventListener('mousedown', (event) => event.preventDefault());
+  $('suggestions').addEventListener('mousedown', (event) => event.preventDefault());
   results.addEventListener('click', (event) => {
     const option = (event.target as Element).closest<HTMLElement>('[role="option"]');
     startTask(option?.dataset.id ?? null);
@@ -892,25 +929,33 @@ const bootstrapPanel = async (): Promise<void> => {
     if (event.key === 'Enter') {
       event.preventDefault();
       if (event.repeat) return;
-      if (expanded) startTask(selectedId);
+      if (showSuggestions()) startTask(selectedId);
       else openPicker();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!expanded) return openPicker();
+      if (!showSuggestions()) return openPicker();
       const current = results.querySelector('[aria-selected="true"]');
       const next = event.key === 'ArrowDown' ? current?.nextElementSibling : current?.previousElementSibling;
       if (next) highlight(next);
     }
   });
   const closePicker = (): void => {
-    searchInput.focus();
     searchInput.value = '';
-    expanded = false;
+    searchOpen = false;
     renderPicker();
   };
-  $('closePicker').addEventListener('click', closePicker);
-  document.addEventListener('keydown', (event) => {
-    if (event.isComposing || event.key !== 'Escape' || event.target !== searchInput) return;
+  $('closePicker').addEventListener('click', () => {
+    searchInput.focus();
+    closePicker();
+  });
+
+  picker.addEventListener('focusout', (event) => {
+    if (event.relatedTarget instanceof Node && picker.contains(event.relatedTarget)) return;
+    closePicker();
+  });
+  picker.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.key !== 'Escape' || (!searchOpen && !searchInput.value)) return;
+    searchInput.focus();
     closePicker();
     event.preventDefault();
     event.stopPropagation();
@@ -919,7 +964,23 @@ const bootstrapPanel = async (): Promise<void> => {
     void send({ type: timers.some((t) => t.isRunning) ? 'pauseAll' : 'resumeAll' }),
   );
   const stopDialog = $<HTMLDialogElement>('stopDialog');
-  $('stopAllBtn').addEventListener('click', () => {
+  moreActions.addEventListener('click', () => {
+    showMoreActions(stopAll.hidden);
+    if (!stopAll.hidden) stopAll.focus();
+  });
+  $('bulkActions').addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || stopAll.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showMoreActions(false);
+    moreActions.focus();
+  });
+  $('bulkActions').addEventListener('focusout', (event) => {
+    if (event.relatedTarget !== moreActions && event.relatedTarget !== stopAll) showMoreActions(false);
+  });
+  stopAll.addEventListener('click', () => {
+    showMoreActions(false);
+    moreActions.focus();
     stopDialog.returnValue = '';
     stopDialog.showModal();
   });

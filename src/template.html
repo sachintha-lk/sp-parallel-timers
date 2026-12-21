@@ -12,7 +12,7 @@
         font-family: var(--font-primary-stack, system-ui, -apple-system, sans-serif);
         font-size: 13px;
         line-height: 1.4;
-        --line: color-mix(in srgb, currentColor 14%, transparent);
+        --line: color-mix(in srgb, currentColor 10%, transparent);
         --muted: color-mix(in srgb, var(--text-color) 73%, transparent);
         --surface: color-mix(in srgb, currentColor 7%, transparent);
         --accent: var(--c-primary, #78b95a);
@@ -40,8 +40,8 @@
       }
       .page-header { margin-bottom: 12px; gap: 9px; }
       h1, h2, p { margin: 0; }
-      h1 { font-size: 18px; letter-spacing: -.025em; flex: 1; }
-      h2 { font-size: 13px; font-weight: 600; }
+      h1 { font-size: 18px; font-weight: inherit; flex: 1; }
+      h2 { font-size: 13px; font-weight: inherit; }
       .brand { width: 25px; color: var(--accent); }
       .icon { width: 19px; height: 19px; fill: currentColor; flex: none; }
       input, button {
@@ -52,29 +52,45 @@
         border-radius: 8px;
         border: 0;
       }
-      button { cursor: pointer; padding: 0 9px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; }
+      button { cursor: pointer; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; }
       button:disabled { opacity: .5; cursor: wait; }
       button:hover:not(:disabled) { background: var(--line); }
       :focus-visible { outline: 2px solid var(--focus-ring-color, currentColor); outline-offset: 2px; }
       .btn-icon, .timer-actions button { width: var(--target); padding: 0; }
       .btn-icon, .timer-meta, .project, #pickerHint, [role="option"] small { color: var(--muted); }
       .picker {
-        flex: 0 0 38%;
+        position: relative;
+        flex: none;
         min-height: 0;
         display: flex;
         flex-direction: column;
         gap: 8px;
-        margin: 0 0 10px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--line);
+        margin-bottom: 6px;
       }
-      .picker.is-collapsed {
-        flex: none;
+      .suggestions {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
-      .page:has(#timersList:empty) .picker:not(.is-collapsed) {
-        flex: 1 1 auto;
-        border-bottom: 0;
+      .page:has(#timersList:empty) .picker { flex: 1 1 auto; }
+      .suggestions.dropdown, #stopAllBtn {
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        z-index: 1;
+        background: var(--surface-floating, var(--card-bg, Canvas));
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: var(--whiteframe-shadow-4dp, 0 3px 12px #0003);
       }
+      .suggestions.dropdown {
+        left: 0;
+        max-height: min(45dvh, 320px);
+        padding: 8px;
+      }
+      .dropdown .picker-header, .dropdown #pickerHint { padding-inline: 6px; }
+      .dropdown #results { background: transparent; overscroll-behavior: contain; }
       .search { position: relative; flex: none; }
       .picker-header {
         display: flex;
@@ -85,7 +101,7 @@
         color: var(--muted);
         flex: none;
       }
-      #pickerLabel { font-weight: 600; color: var(--text-color); }
+      #pickerLabel { color: var(--text-color); }
       #results {
         flex: 0 1 auto;
         min-height: 0;
@@ -126,84 +142,87 @@
       }
       .callout { padding: 10px; margin-bottom: 12px; border: 1px solid var(--danger); border-radius: 8px; }
       .toolbar { min-height: var(--target); padding-bottom: 6px; }
-      .toolbar h2 { margin-right: auto; }
-      #compactBtn { color: var(--muted); }
-      #compactBtn[aria-pressed="true"] {
-        color: var(--accent);
-        background: color-mix(in srgb, var(--accent) 16%, transparent);
-      }
+      .toolbar h2 { margin-right: auto; color: var(--muted); }
+      #toggleAllDetails[aria-expanded="true"] .expand-icon,
+      #toggleAllDetails[aria-expanded="false"] .collapse-icon { display: none; }
       @media (max-width: 340px) {
         .page-header { gap: 4px; }
       }
       .toolbar button { font-size: 12px; }
-      #pauseResumeAllBtn { background-color: var(--surface); }
-      #pauseResumeAllBtn:hover { background-color: var(--line); }
+      .bulk-actions { position: relative; gap: 0; }
+      #stopAllBtn {
+        min-width: 120px;
+        justify-content: start;
+        padding-inline: 14px;
+        font-size: 13px;
+      }
       .timer-card {
-        position: relative;
-        padding: 14px 0 14px 13px;
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto auto;
+        align-items: center;
+        column-gap: 6px;
+        padding: 11px 0;
         border-top: 1px solid var(--line);
         cursor: grab;
       }
       .timer-card.is-dragging { opacity: .45; cursor: grabbing; }
-      .timer-card.is-running::before {
-        content: "";
-        position: absolute;
-        inset: 15px auto 15px 0;
-        border-left: 3px solid var(--card-accent, var(--accent));
-        border-radius: 3px;
+      .toggle-details {
+        align-self: stretch;
+        padding: 0;
+        color: var(--muted);
       }
+      .toggle-details[aria-expanded="true"] .icon { transform: rotate(90deg); }
+      .timer-card :focus-visible { outline-offset: -1px; }
       .timer-title {
         display: block;
         text-align: left;
-        font-size: 15px;
-        font-weight: 650;
+        font-size: 14px;
+        line-height: 1.3;
         min-height: 24px;
         max-width: 100%;
         padding: 0;
         border-radius: 2px;
       }
-      button.timer-title:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; background: none; }
+      .timer-title:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; background: none; }
       .project, .timer-meta { font-size: 12px; }
-      .session { margin: 7px 0 9px; justify-content: space-between; }
+      .project:not(:empty)::before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 5px;
+        vertical-align: 1px;
+        border-radius: 50%;
+        background: var(--card-accent, var(--accent));
+      }
       .timer-clock, .timer-meta, #combinedTime { font-variant-numeric: tabular-nums; }
-      .timer-clock { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; }
-      .timer-card:not(.is-running) .timer-clock { color: var(--muted); }
-      .compact .timer-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: "title actions" "clock actions";
-        align-items: center;
-        gap: 2px 10px;
-        padding-block: 9px;
-      }
-      .compact .timer-card.is-running::before { inset-block: 10px; }
-      .compact .session { display: contents; }
-      .compact .project, .compact .timer-meta, .compact .track { display: none; }
-      .compact .timer-title { grid-area: title; justify-self: start; font-size: 14px; }
-      .compact .timer-clock { grid-area: clock; font-size: 17px; }
-      .compact .timer-actions { grid-area: actions; gap: 4px; }
-      @media (max-width: 310px) {
-        .compact .timer-card { column-gap: 5px; }
-        .compact .timer-clock { font-size: 16px; }
-      }
-      .timer-actions { gap: 8px; flex-wrap: nowrap; }
-      .timer-actions button { background-color: var(--surface); border-radius: 50%; }
-      .timer-actions [data-action="pause"] { color: var(--card-accent, inherit); }
-      .timer-actions [data-action="resume"] { background: var(--card-accent, var(--c-primary)); color: var(--card-contrast, var(--c-contrast)); }
-      .timer-actions [data-action="resume"]:hover:not(:disabled) {
-        background: var(--card-accent, var(--c-primary));
-        box-shadow: 0 0 0 2px var(--line);
-      }
+      .timer-clock, #combinedTime { font-weight: var(--font-weight-medium, 500); }
+      .timer-clock { font-size: 17px; letter-spacing: -.025em; white-space: nowrap; }
+      .timer-card:not(.is-running) :is(.timer-clock, .timer-title) { color: var(--muted); }
+      .timer-actions { gap: 2px; flex-wrap: nowrap; }
+      .timer-actions [data-action="pause"],
+      .timer-actions [data-action="resume"] { color: var(--card-accent, var(--resume-color, var(--accent))); }
+      [data-action="stop"] { color: var(--muted); }
       [data-action="stop"]:hover:not(:disabled), #stopAllBtn:hover:not(:disabled) { color: var(--danger); }
-      .track { height: 4px; background: var(--line); border-radius: 4px; margin-bottom: 6px; }
+      .timer-details { grid-column: 2 / -1; margin-top: 9px; }
+      .track { height: 3px; background: var(--line); border-radius: 4px; margin-bottom: 6px; }
       .track span { display: block; height: 100%; background: var(--card-accent, var(--accent)); border-radius: inherit; }
       .timer-card:not(.is-running) .track span { background: var(--muted); }
-      .timer-card .track.over span { background: var(--warning); }
-      .over + .timer-meta { color: var(--warning); }
-      .over-meta { display: block; }
+      .timer-details.over .track span { background: var(--warning); }
+      .timer-meta { display: flex; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
+      .over .balance { color: var(--warning); }
+      @media (max-width: 355px) {
+        .timer-card { column-gap: 3px; }
+        .timer-clock { font-size: 15px; }
+        .timer-details { grid-column: 1 / -1; }
+      }
+      @media (max-width: 310px) {
+        .task-info { grid-column: 2 / -1; }
+        .timer-clock { grid-column: 2 / 4; }
+      }
       details { border-top: 1px solid var(--line); padding: 14px 0; font-size: 12px; color: var(--muted); }
       summary { cursor: pointer; }
-      #combinedTime { float: right; margin-left: 6px; color: var(--text-color); font-weight: 600; }
+      #combinedTime { float: right; margin-left: 6px; color: var(--text-color); }
       details p { margin-top: 8px; }
       dialog { max-width: min(340px, 92%); border: 1px solid var(--line); border-radius: 12px; background: var(--card-bg, Canvas); color: inherit; }
       dialog::backdrop { background: #0007; }
@@ -226,8 +245,11 @@
           <path d="M16.15 9.2a.85.85 0 0 1 1.7 0v2.45l1.3.76a.85.85 0 0 1-.85 1.47l-1.72-1a.85.85 0 0 1-.43-.73Z" />
         </svg>
         <h1>Parallel Timers</h1>
-        <button id="compactBtn" type="button" class="btn-icon" aria-pressed="false" aria-label="Compact view" title="Compact view" aria-controls="timersList">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <button id="toggleAllDetails" type="button" class="btn-icon" aria-expanded="false" aria-label="Expand all time details" aria-controls="timersList" hidden>
+          <svg class="icon expand-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 8 5-5 5 5-1.4 1.4L12 5.8 8.4 9.4ZM7 16l5 5 5-5-1.4-1.4-3.6 3.6-3.6-3.6Z"/>
+          </svg>
+          <svg class="icon collapse-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7.41 18.59 8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z"/>
           </svg>
         </button>
@@ -242,29 +264,39 @@
         <p id="errorText"></p>
       </div>
 
-      <section class="picker" aria-label="Start a timer">
+      <section id="picker" class="picker" aria-label="Start a timer">
         <div class="search">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 3a7 7 0 1 0 4.2 12.6l5.7 5.7 1.4-1.4-5.7-5.7A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" fill-rule="evenodd"/>
+          </svg>
           <input id="searchInput" type="text" role="combobox" aria-label="Search tasks to start a timer"
             aria-autocomplete="list" aria-controls="results" aria-expanded="false"
-            placeholder="Start a timer..." autocomplete="off" />
+            placeholder="Search tasks..." autocomplete="off" />
           <button id="closePicker" class="btn-icon" type="button" aria-label="Close task search" title="Close task search" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.6 12 10.6 18 4.6 19.4 6 13.4 12 19.4 18 18 19.4 12 13.4 6 19.4 4.6 18 10.6 12 4.6 6Z"/></svg>
           </button>
         </div>
-        <div id="pickerHeader" class="picker-header" hidden>
-          <span id="pickerLabel"></span>
-          <span id="pickerCount"></span>
+        <div id="suggestions" class="suggestions" hidden>
+          <div id="pickerHeader" class="picker-header" hidden>
+            <span id="pickerLabel"></span>
+            <span id="pickerCount"></span>
+          </div>
+          <div id="results" role="listbox" tabindex="-1" aria-label="Tasks" hidden></div>
+          <div id="pickerHint" role="status">Loading tasks...</div>
         </div>
-        <div id="results" role="listbox" aria-label="Tasks" hidden></div>
-        <div id="pickerHint" role="status">Loading tasks...</div>
       </section>
 
       <div id="toolbar" class="toolbar" hidden>
         <h2 id="activeSummary"></h2>
-        <div class="row">
+        <div class="row bulk-actions" id="bulkActions">
           <button id="pauseResumeAllBtn" type="button">Pause all</button>
-          <button id="stopAllBtn" type="button" aria-haspopup="dialog">Stop all</button>
+          <button id="moreActions" class="btn-icon" type="button" title="More timer actions" aria-label="More timer actions"
+            aria-expanded="false" aria-controls="stopAllBtn">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
+            </svg>
+          </button>
+          <button id="stopAllBtn" type="button" aria-haspopup="dialog" hidden>Stop all</button>
         </div>
       </div>
       <section id="timersList" aria-label="Active timers"></section>

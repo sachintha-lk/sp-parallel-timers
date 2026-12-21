@@ -28,7 +28,7 @@ Super Productivity tracks one active task at a time. **Parallel Timers** lets yo
 - **Runs in the background**: close the side panel anytime—timers keep ticking in the plugin host and flush elapsed time every 60 seconds (and on Finish Day).
 - **Context menu & keyboard shortcuts**: start, toggle, or stop all timers without opening the panel.
 - **Smart task picker**: suggests open trackable tasks from the current view (including overdue tasks on Today and subtasks), searches across all projects as you type with current-view matches first, and pre-selects your currently selected task.
-- **Native-style task cards**: shows live session time alongside task total/estimate, project name, and scheduled time—click any card's title to open that task's details.
+- **Expandable timers** show the project, session clock and controls in each row. Expand a row to see total time, progress and time left or over the estimate.
 - **Built-in safeguards**:
   - **Idle-gap protection**: pauses any running timer unattended for more than 10 minutes (e.g., laptop sleep) instead of silently logging idle hours.
   - **Accurate day boundaries**: splits overnight sessions across logical days, respecting Super Productivity's *start of next day* offset and daylight saving changes.
@@ -59,10 +59,10 @@ Download `sp-parallel-timers-<version>.zip` from [Releases](https://github.com/s
 
 Open **Parallel Timers** from Super Productivity's side panel:
 
-1. When empty, the picker suggests tasks from the current view (including **From previous days** overdue tasks in Today and open subtasks). Type to search across all tasks, with current-view matches listed first.
-2. Click a task to start it, or use the arrow keys and press Enter. Type again to find the next task. Escape clears the search and closes the list.
-3. Drag timer cards to reorder them. **Session** shows time on this timer. **Task total** includes earlier work. Click a title to open task details.
-4. Use **Pause**, **Resume**, or **Stop** on a timer. With multiple timers, you can also pause or resume all, or stop all.
+1. Focus the search field to see tasks from the current view (including **From previous days** overdue tasks in Today and open subtasks). Type to search across all tasks, with current-view matches listed first.
+2. Click a task to start it, or use the arrow keys and press Enter. Suggestions stay visible when there are no timers. With active timers, suggestions open in a dropdown. Starting a task, pressing Escape or leaving search closes it.
+3. Click the chevron beside a timer to see its total, including earlier work. Use the double chevron in the header to expand or collapse all timers. Click a title to open task details. Drag rows to reorder them.
+4. Use **Pause**, **Resume**, or **Stop** on a timer. With multiple timers, use **Pause all** or **Resume all**. To stop and log every timer, open **More timer actions** and confirm **Stop all**.
 
 ### Context menu & shortcuts
 

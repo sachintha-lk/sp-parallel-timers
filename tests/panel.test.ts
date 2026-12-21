@@ -9,21 +9,23 @@ import { pathToFileURL } from 'node:url';
 // Run inside the real panel. Browsers discard a click if a refresh detaches
 // the pressed element before pointerup, even if its replacement looks identical.
 async function checkPanel() {
-  const task = { id: 'a', title: 'Review code', timeSpent: 0 };
+  const task = { id: 'a', title: 'Review code', timeSpent: 0, timeEstimate: 60000, projectId: 'work' };
+  const available = [task, { id: 'c', title: 'Send notes' }];
   let refresh: () => void;
   let releaseProjects: () => void;
   const projects = new Promise<void>((resolve) => { releaseProjects = resolve; });
   Object.assign(window, { PluginAPI: {
     Hooks: { DATA_CHANGED: 'dataChanged' },
     registerHook: (_name: string, handler: () => void) => { refresh = handler; },
-    getTasks: async () => [task],
-    getCurrentContextTasks: async () => [task],
-    getAllProjects: async () => { await projects; return []; },
+    getTasks: async () => available,
+    getCurrentContextTasks: async () => available,
+    getAllProjects: async () => { await projects; return [{ id: 'work', title: 'Work' }]; },
   } });
   let timers: object[] = [];
   window.addEventListener('message', ({ data }) => {
     if (data.type !== 'PLUGIN_MESSAGE') return;
     const type = data.message.type;
+    if (type === 'stopAll') timers = [];
     if (type === 'start' || type === 'pause') {
       timers = [{ taskId: task.id, title: task.title, isRunning: type === 'start',
         lastFlushedAt: Date.now(), sessionFlushedMs: 0, pendingMs: 0 }];
@@ -33,12 +35,34 @@ async function checkPanel() {
 
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   await settle();
+  const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  const suggestionsVisible = () => search.getAttribute('aria-expanded') === 'true'
+    && !!document.querySelector('[role="option"]')?.getClientRects().length;
+  const emptyList = suggestionsVisible();
   document.querySelector<HTMLElement>('[role="option"]')!.click();
   await settle();
   const ready = document.querySelector<HTMLButtonElement>('button[title="Pause"]')?.disabled === false;
   releaseProjects!();
   await settle();
   const pause = document.querySelector<HTMLButtonElement>('button[title="Pause"]')!;
+  const hiddenAfterStart = !suggestionsVisible();
+  const initialTop = pause.getBoundingClientRect().top;
+  search.click();
+  const dropdown = suggestionsVisible() && pause.getBoundingClientRect().top === initialTop;
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const escaped = !suggestionsVisible();
+  search.click();
+  pause.focus();
+  const hiddenOnBlur = !suggestionsVisible();
+  const toggle = () => document.querySelector<HTMLButtonElement>('[aria-label="Time details for Review code"]')!;
+  const all = document.querySelector<HTMLButtonElement>('[aria-controls="timersList"]')!;
+  const visibleDetails = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label^="Time details for "]'))
+    .filter((button) => document.getElementById(button.getAttribute('aria-controls')!)!.getClientRects().length > 0)
+    .map((button) => button.getAttribute('aria-label'));
+  const collapsed = toggle().getAttribute('aria-expanded') === 'false' && !visibleDetails().length
+    && document.body.innerText.includes('Work') && !document.body.innerText.includes('estimated');
+  toggle().click();
+  const expanded = document.body.innerText.includes('1m estimated') && document.body.innerText.includes('left');
   pause.focus();
   task.timeSpent = 10000;
   refresh!();
@@ -47,10 +71,40 @@ async function checkPanel() {
   pause.click();
   await settle();
   const canResume = !!document.querySelector('button[title="Resume"]');
-  document.title = JSON.stringify({ ready, connected, canResume });
+  timers.push({ taskId: 'b', title: 'Plan tests', isRunning: false,
+    lastFlushedAt: null, sessionFlushedMs: 0, pendingMs: 5000 });
+  refresh!();
+  await settle();
+  const afterPause = visibleDetails();
+  all.click();
+  const afterExpandAll = visibleDetails();
+  all.click();
+  const afterCollapseAll = visibleDetails();
+  toggle().click();
+  const afterToggle = visibleDetails();
+  const more = document.querySelector<HTMLButtonElement>('[aria-label="More timer actions"]')!;
+  const stopAll = document.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+  const stopHidden = !stopAll.getClientRects().length;
+  more.click();
+  const stopVisible = !!stopAll.getClientRects().length;
+  stopAll.click();
+  const confirmStop = document.querySelector<HTMLDialogElement>('dialog')!;
+  const asksFirst = confirmStop.open && timers.length === 2;
+  confirmStop.querySelector<HTMLButtonElement>('button[value="cancel"]')!.click();
+  const cancelled = !confirmStop.open && timers.length === 2;
+
+  // The host can also stop all timers via a shortcut outside the panel.
+  timers = [];
+  refresh!();
+  await settle();
+  const emptyAgain = suggestionsVisible();
+  document.title = JSON.stringify({
+    emptyList, hiddenAfterStart, dropdown, escaped, hiddenOnBlur, stopHidden, stopVisible, asksFirst, cancelled, emptyAgain,
+    ready, connected, canResume, collapsed, expanded, afterPause, afterExpandAll, afterCollapseAll, afterToggle,
+  });
 }
 
-test('a slow project lookup and a task update leave the running timer usable', (t) => {
+test('suggestions, timer details and bulk controls follow the active sessions', (t) => {
   const browser = process.env.PATH?.split(delimiter)
     .flatMap((dir) => ['google-chrome', 'chromium', 'chromium-browser'].map((name) => join(dir, name)))
     .find((file) => existsSync(file));
@@ -67,5 +121,12 @@ test('a slow project lookup and a task update leave the running timer usable', (
     '--headless', '--dump-dom', '--virtual-time-budget=1000', `--user-data-dir=${dir}/profile`, pathToFileURL(file).href,
   ], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] });
   const result = dom.match(/<title>(.*?)<\/title>/)?.[1];
-  assert.equal(result, '{"ready":true,"connected":true,"canResume":true}');
+  const review = 'Time details for Review code';
+  assert.deepEqual(JSON.parse(result ?? 'null'), {
+    emptyList: true, hiddenAfterStart: true, dropdown: true, escaped: true, hiddenOnBlur: true,
+    stopHidden: true, stopVisible: true, asksFirst: true, cancelled: true, emptyAgain: true,
+    ready: true, connected: true, canResume: true, collapsed: true, expanded: true,
+    afterPause: [review], afterExpandAll: [review, 'Time details for Plan tests'],
+    afterCollapseAll: [], afterToggle: [review],
+  });
 });
