@@ -51,5 +51,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$ZIP" \
               --title "$GITHUB_REF_NAME" \
-              --notes "Install: download \`sp-parallel-timers-${VERSION}.zip\`, then Super Productivity → Settings → Plugins → Choose Plugin File. sha256: \`$SHA\`"
+              --notes "$(printf 'Install: download `sp-parallel-timers-%s.zip`, then **Settings → Plugins → Choose Plugin File** in Super Productivity.\n\n**SHA-256:** `%s`' "$VERSION" "$SHA")"
           fi
