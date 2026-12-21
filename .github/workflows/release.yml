@@ -35,7 +35,9 @@ jobs:
         run: npm ci
 
       - name: Check, build, and pack
-        run: npm run check | tee pack.log
+        run: |
+          set -o pipefail
+          npm run check | tee pack.log
 
       - name: Attach release zip to the release
         env:

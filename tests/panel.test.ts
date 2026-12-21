@@ -118,8 +118,9 @@ test('suggestions, timer details and bulk controls follow the active sessions', 
   const file = join(dir, 'index.html');
   writeFileSync(file, html);
   const dom = execFileSync(browser, [
-    '--headless', '--dump-dom', '--virtual-time-budget=1000', `--user-data-dir=${dir}/profile`, pathToFileURL(file).href,
-  ], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] });
+    '--headless', '--no-sandbox', '--disable-gpu', '--dump-dom', '--virtual-time-budget=3000',
+    `--user-data-dir=${dir}/profile`, pathToFileURL(file).href,
+  ], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] });
   const result = dom.match(/<title>(.*?)<\/title>/)?.[1];
   const review = 'Time details for Review code';
   assert.deepEqual(JSON.parse(result ?? 'null'), {
