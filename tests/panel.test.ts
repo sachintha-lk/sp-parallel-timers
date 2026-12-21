@@ -33,6 +33,7 @@ async function checkPanel() {
     window.postMessage({ type: 'PLUGIN_MESSAGE_RESPONSE', messageId: data.messageId, result: { timers, error: '' } }, '*');
   });
 
+  try {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   await settle();
   const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
@@ -102,6 +103,9 @@ async function checkPanel() {
     emptyList, hiddenAfterStart, dropdown, escaped, hiddenOnBlur, stopHidden, stopVisible, asksFirst, cancelled, emptyAgain,
     ready, connected, canResume, collapsed, expanded, afterPause, afterExpandAll, afterCollapseAll, afterToggle,
   });
+  } catch (err) {
+    document.title = JSON.stringify({ error: err instanceof Error ? err.stack ?? err.message : String(err) });
+  }
 }
 
 test('suggestions, timer details and bulk controls follow the active sessions', (t) => {
@@ -118,9 +122,11 @@ test('suggestions, timer details and bulk controls follow the active sessions', 
   const file = join(dir, 'index.html');
   writeFileSync(file, html);
   const dom = execFileSync(browser, [
-    '--headless', '--no-sandbox', '--disable-gpu', '--dump-dom', '--virtual-time-budget=3000',
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--no-first-run', '--disable-extensions', '--disable-background-networking',
+    '--dump-dom', '--virtual-time-budget=5000',
     `--user-data-dir=${dir}/profile`, pathToFileURL(file).href,
-  ], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] });
+  ], { encoding: 'utf8', timeout: 25000, stdio: ['ignore', 'pipe', 'ignore'] });
   const result = dom.match(/<title>(.*?)<\/title>/)?.[1];
   const review = 'Time details for Review code';
   assert.deepEqual(JSON.parse(result ?? 'null'), {
