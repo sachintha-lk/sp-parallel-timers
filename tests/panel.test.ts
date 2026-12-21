@@ -35,16 +35,27 @@ async function checkPanel() {
 
   try {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-  await settle();
+  const waitFor = async <T>(read: () => T | null | false | undefined): Promise<T> => {
+    for (let i = 0; i < 100; i += 1) {
+      const value = read();
+      if (value) return value;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('Timed out waiting for panel state');
+  };
+  await waitFor(() => document.querySelector<HTMLElement>('[role="option"]'));
   const search = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
   const suggestionsVisible = () => search.getAttribute('aria-expanded') === 'true'
     && !!document.querySelector('[role="option"]')?.getClientRects().length;
   const emptyList = suggestionsVisible();
   document.querySelector<HTMLElement>('[role="option"]')!.click();
-  await settle();
-  const ready = document.querySelector<HTMLButtonElement>('button[title="Pause"]')?.disabled === false;
+  const pauseBtn = await waitFor(() => {
+    const btn = document.querySelector<HTMLButtonElement>('button[title="Pause"]');
+    return btn && !btn.disabled ? btn : null;
+  });
+  const ready = pauseBtn.disabled === false;
   releaseProjects!();
-  await settle();
+  await waitFor(() => document.body.innerText.includes('Work'));
   const pause = document.querySelector<HTMLButtonElement>('button[title="Pause"]')!;
   const hiddenAfterStart = !suggestionsVisible();
   const initialTop = pause.getBoundingClientRect().top;
