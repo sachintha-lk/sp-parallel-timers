@@ -3,10 +3,12 @@ import test from 'node:test';
 import {
   INBOX_PROJECT_ID,
   NO_PROJECT_KEY,
+  collectTrackableTasks,
   filterTrackableTasks,
   formatDuration,
   getLogicalDayKey,
   groupTasksByProject,
+  isTaskOverdue,
   mergeDayDeltas,
   splitIntervalByDay,
   type ProjectSummary,
@@ -59,6 +61,48 @@ test('filterTrackableTasks excludes done tasks and parents with subtasks', () =>
     filtered.map((t) => t.id),
     ['1', '4'],
   );
+});
+
+test('collectTrackableTasks flattens nested and mapped subtasks while skipping done, parents, and cycles', () => {
+  const leaf = { id: 'leaf', title: 'Leaf', subTaskIds: [] };
+  const nestedSub = { id: 'sub-nested', title: 'Nested sub' };
+  const doneSub = { id: 'sub-done', title: 'Done sub', isDone: true };
+  const mappedSub = { id: 'sub-mapped', title: 'Mapped sub' };
+  const parentNested = {
+    id: 'p-nested',
+    title: 'Parent nested',
+    subTaskIds: ['sub-nested', 'sub-done'],
+    subTasks: [nestedSub, doneSub],
+  };
+  const parentMapped = { id: 'p-mapped', title: 'Parent mapped', subTaskIds: ['sub-mapped'] };
+  const cycleA = { id: 'ca', title: 'Cycle A', subTaskIds: ['cb'] };
+  const cycleB = { id: 'cb', title: 'Cycle B', subTaskIds: ['ca'] };
+  const byId = new Map([
+    [mappedSub.id, mappedSub],
+    [cycleA.id, cycleA],
+    [cycleB.id, cycleB],
+  ]);
+
+  assert.deepEqual(
+    collectTrackableTasks([leaf, parentNested, parentMapped, cycleA], byId).map((t) => t.id),
+    ['leaf', 'sub-nested', 'sub-mapped'],
+  );
+});
+
+test('isTaskOverdue honors dueWithTime priority, day offset, and dueDay', () => {
+  const day = { todayStr: '2026-12-21', startOfNextDayDiffMs: 4 * 60 * 60 * 1000 };
+  const earlyToday = new Date(2026, 11, 21, 2, 0, 0).getTime(); // still logical 2026-12-20
+  const afterRollover = new Date(2026, 11, 21, 5, 0, 0).getTime(); // logical 2026-12-21
+
+  assert.equal(isTaskOverdue({ id: '1', title: 'Old day', dueDay: '2026-12-20' }, day), true);
+  assert.equal(isTaskOverdue({ id: '2', title: 'Today', dueDay: '2026-12-21' }, day), false);
+  assert.equal(isTaskOverdue({ id: '3', title: 'Done old', dueDay: '2026-12-20', isDone: true }, day), false);
+  assert.equal(isTaskOverdue({ id: '4', title: 'Before rollover', dueWithTime: earlyToday }, day), true);
+  assert.equal(
+    isTaskOverdue({ id: '5', title: 'Time wins over legacy dueDay', dueDay: '2026-12-20', dueWithTime: afterRollover }, day),
+    false,
+  );
+  assert.equal(isTaskOverdue({ id: '6', title: 'Invalid dueDay', dueDay: 'not-a-date' }, day), false);
 });
 
 test('groupTasksByProject orders active project first, others alphabetically, Inbox and No Project last', () => {

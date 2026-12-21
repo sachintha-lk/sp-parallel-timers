@@ -38,7 +38,7 @@ export interface HostIntervalScheduler {
 type FlushKind = 'noop' | 'logged' | 'gap' | 'missing' | 'parent' | 'error';
 
 const VALID_COMMANDS = new Set<HostCommand['type']>([
-  'getState', 'start', 'pause', 'resume', 'stop', 'discard', 'pauseAll', 'resumeAll', 'stopAll',
+  'getState', 'start', 'pause', 'resume', 'stop', 'pauseAll', 'resumeAll', 'stopAll',
 ]);
 
 const isHostCommand = (msg: unknown): msg is HostCommand =>
@@ -232,9 +232,6 @@ export class HostController {
         return [];
       case 'stop':
         return (await this.stopTimers(this.timers.filter((t) => t.taskId === cmd.taskId), now)).errors;
-      case 'discard':
-        this.timers = this.timers.filter((t) => t.taskId !== cmd.taskId);
-        return [];
       case 'pauseAll':
         return this.pauseTimers(this.timers.filter((t) => t.isRunning), now);
       case 'resumeAll':

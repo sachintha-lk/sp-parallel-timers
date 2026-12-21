@@ -18,12 +18,16 @@
 
 Super Productivity tracks one active task at a time. **Parallel Timers** lets you track multiple tasks in parallel whenever your work overlaps—for example, working on a feature and a bugfix at the same time, or waiting on a build while debugging another task.
 
+<p align="center">
+  <img src="./docs/screenshot-dark.png" alt="Parallel Timers running inside Super Productivity" width="100%" />
+</p>
+
 ### Features
 
-- **Unlimited concurrent timers**: start, pause, resume, stop & log, or discard timers independently or all at once.
+- **Unlimited concurrent timers**: start, pause, resume, or stop timers independently or together.
 - **Runs in the background**: close the side panel anytime—timers keep ticking in the plugin host and flush elapsed time every 60 seconds (and on Finish Day).
 - **Context menu & keyboard shortcuts**: start, toggle, or stop all timers without opening the panel.
-- **Smart task picker**: pre-selects your currently selected task, filters by title, hides completed and parent tasks, and groups all trackable tasks by project when expanded.
+- **Smart task picker**: suggests open trackable tasks from the current view (including overdue tasks on Today and subtasks), searches across all projects as you type with current-view matches first, and pre-selects your currently selected task.
 - **Native-style task cards**: shows live session time alongside task total/estimate, project name, and scheduled time—click any card's title to open that task's details.
 - **Built-in safeguards**:
   - **Idle-gap protection**: pauses any running timer unattended for more than 10 minutes (e.g., laptop sleep) instead of silently logging idle hours.
@@ -55,10 +59,10 @@ Download `sp-parallel-timers-<version>.zip` from [Releases](https://github.com/s
 
 Open **Parallel Timers** from Super Productivity's side panel:
 
-1. Filter or pick a task from the dropdown (check **Show all trackable tasks** to browse all open tasks grouped by project) and click **Start**.
-2. Repeat for as many tasks as you want to track in parallel.
-3. On each timer card, use **Pause / Resume**, **Stop & Log**, or **Discard** *(asks for confirmation if ≥ 1 second is unlogged)*.
-4. Use the top toolbar to **Pause all / Resume all** or **Stop all**.
+1. When empty, the picker suggests tasks from the current view (including **From previous days** overdue tasks in Today and open subtasks). Type to search across all tasks, with current-view matches listed first.
+2. Click a task to start it, or use the arrow keys and press Enter. Type again to find the next task. Escape clears the search and closes the list.
+3. Drag timer cards to reorder them. **Session** shows time on this timer. **Task total** includes earlier work. Click a title to open task details.
+4. Use **Pause**, **Resume**, or **Stop** on a timer. With multiple timers, you can also pause or resume all, or stop all.
 
 ### Context menu & shortcuts
 
@@ -82,6 +86,7 @@ The plugin separates state ownership from the UI using a **single-writer archite
 ```text
 sp-parallel-timers/
 ├── plugin/            # manifest.json and monochrome icon.svg
+├── docs/              # README screenshot
 ├── src/
 │   ├── shared.ts      # Types, day/DST splitting, project grouping, PluginAPI helpers
 │   ├── host.ts        # Timer engine, command queue, 60s flush, shortcuts & hooks

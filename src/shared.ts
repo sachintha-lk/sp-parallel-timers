@@ -20,18 +20,24 @@ export interface TaskSummary {
   subTaskIds?: readonly string[];
   timeSpent?: number;
   timeEstimate?: number;
+  dueDay?: string | null;
   dueWithTime?: number | null;
+  subTasks?: readonly TaskSummary[];
   timeSpentOnDay?: Record<string, number>;
 }
 
 export interface ProjectSummary {
   id: string;
   title: string;
+  theme?: {
+    primary?: string;
+  };
 }
 
 export interface ActiveWorkContextSummary {
   id: string;
   type: 'PROJECT' | 'TAG' | 'TODAY';
+  title?: string;
 }
 
 export interface TaskGroup {
@@ -67,7 +73,7 @@ export interface HostStateSnapshot {
 export type HostCommand =
   | { type: 'getState' | 'pauseAll' | 'resumeAll' | 'stopAll' }
   | { type: 'start'; task: TaskSummary }
-  | { type: 'pause' | 'resume' | 'stop' | 'discard'; taskId: string };
+  | { type: 'pause' | 'resume' | 'stop'; taskId: string };
 
 export const toErrorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);
@@ -137,8 +143,49 @@ export const getPendingMs = (timer: TimerEntry, now = Date.now()): number =>
 export const getTotalSessionMs = (timer: TimerEntry, now = Date.now()): number =>
   timer.sessionFlushedMs + getPendingMs(timer, now);
 
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export const filterTrackableTasks = (tasks: readonly TaskSummary[]): TaskSummary[] =>
   tasks.filter((task) => !task.isDone && (task.subTaskIds?.length ?? 0) === 0);
+
+const getSubTasks = (
+  task: TaskSummary,
+  taskById?: ReadonlyMap<string, TaskSummary>,
+): readonly TaskSummary[] => {
+  if (task.subTasks?.length) return task.subTasks;
+  if (!taskById || !task.subTaskIds?.length) return [];
+  return task.subTaskIds.flatMap((id) => {
+    const child = taskById.get(id);
+    return child ? [child] : [];
+  });
+};
+
+export const collectTrackableTasks = (
+  tasks: readonly TaskSummary[],
+  taskById?: ReadonlyMap<string, TaskSummary>,
+): TaskSummary[] => {
+  const seen = new Set<string>();
+  const out: TaskSummary[] = [];
+  const visit = (task: TaskSummary): void => {
+    if (seen.has(task.id) || task.isDone) return;
+    seen.add(task.id);
+    if ((task.subTaskIds?.length ?? 0) > 0) {
+      getSubTasks(task, taskById).forEach(visit);
+      return;
+    }
+    out.push(task);
+  };
+  tasks.forEach(visit);
+  return out;
+};
+
+export const isTaskOverdue = (task: TaskSummary, day: DayContext): boolean => {
+  if (task.isDone) return false;
+  if (typeof task.dueWithTime === 'number' && Number.isFinite(task.dueWithTime)) {
+    return getLogicalDayKey(task.dueWithTime, day.startOfNextDayDiffMs) < day.todayStr;
+  }
+  return typeof task.dueDay === 'string' && ISO_DAY_RE.test(task.dueDay) && task.dueDay < day.todayStr;
+};
 
 const projectRank = (key: string, activeProjectId: string | null): number => {
   if (activeProjectId !== null && key === activeProjectId) return 0;
