@@ -8,7 +8,7 @@
 
 # Parallel Timers for Super Productivity
 
-**Run multiple simultaneous task timers inside [Super Productivity](https://super-productivity.com).**
+**A [Super Productivity](https://super-productivity.com) plugin to track multiple tasks simultaneously with parallel timers.**
 
 [![Super Productivity](https://img.shields.io/badge/Super%20Productivity-18.0%2B-blue.svg)](https://super-productivity.com)
 [![Offline First](https://img.shields.io/badge/offline-no%20network%20requests-brightgreen.svg)](#overview)

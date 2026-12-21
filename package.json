@@ -9,7 +9,7 @@
     "type": "git",
     "url": "https://github.com/sachintha-lk/sp-parallel-timers.git"
   },
-  "description": "Run multiple simultaneous task timers in parallel inside Super Productivity.",
+  "description": "A Super Productivity plugin to track multiple tasks simultaneously with parallel timers.",
   "keywords": [
     "super-productivity",
     "plugin",
